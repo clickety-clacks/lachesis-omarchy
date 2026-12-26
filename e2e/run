@@ -1,0 +1,22 @@
+#!/usr/bin/env bash
+set -euo pipefail
+root=$(cd "$(dirname "$0")/.." && pwd)
+packet=$(mktemp -d)
+trap 'rm -rf -- "$packet"' EXIT
+suite="$packet/org-e2e"
+case ${1:-} in
+  linux)
+    runner=${ORG_E2E_RUNNER:-$(command -v org-e2e || :)}
+    python3 "${runner:?Set ORG_E2E_RUNNER or add org-e2e to PATH}" init "$packet"
+    ;;
+  hosted) mkdir -p "$suite/inputs" ;;
+  *) echo "Usage: e2e/run {linux [runner options]|hosted}" >&2; exit 2 ;;
+esac
+cp "$root/e2e/journey.sh" "$suite/"
+cp "$root"/{fetch.sh,forecast.js,forecast.test.js} "$root/e2e/refresh.cjs" "$suite/inputs/"
+
+if [[ $1 == linux ]]; then
+  sh "$suite/run" "$@"
+else
+  ORG_E2E_INPUTS="$suite/inputs" bash "$suite/journey.sh"
+fi

@@ -10,7 +10,7 @@ Run a Lachesis service first. This widget reads its local HTTP API on port 7843.
 omarchy plugin add https://github.com/clickety-clacks/lachesis-omarchy.git --enable
 ```
 
-The widget needs `bash`, `curl`, and `jq`. Its forecast presentation test needs Node.js only when developing the plugin.
+The widget needs `bash`, `curl`, and `jq`. The widget refresh and forecast presentation tests also use Node.js.
 
 By default, the widget reads Lachesis at `localhost:7843`. If Lachesis runs on another machine, set **Lachesis host** and **SSH user** in the widget settings. The remote user must be able to connect with SSH without an interactive prompt and run `curl` against `127.0.0.1:7843` on that machine. Leaving **SSH user** blank uses the current local username.
 
@@ -24,8 +24,10 @@ Before a release, run:
 
 ```sh
 bash -n fetch.sh
-node forecast.test.js
+e2e/run hosted
 jq -e '.schemaVersion == 1 and .id == "mike.lachesis-usage" and (.version | test("^[0-9]+[.][0-9]+[.][0-9]+$"))' manifest.json
 ```
+
+The verify job runs the refresh journey on pull requests, main pushes, and release tags. Use `e2e/run hosted` on a disposable Linux runner with loopback port 7843 free. It starts a synthetic HTTP service, refreshes through the panel’s fetch script with a fresh home directory, checks the active account and its usage when forecast data is available or unavailable, then runs the forecast presentation tests. For a shared Linux guest, set `ORG_E2E_RUNNER` to the shared Ops launcher or put the executable `org-e2e` on `PATH`, then run `e2e/run linux`. The Linux command initializes a fresh packet with the shared scaffold and invokes its generated runner. Both commands stage the same files and discard the temporary packet after the run.
 
 Update `manifest.json`'s version for each release. Tag the tested commit with the matching `v` prefix, then push the default branch and tag. The GitHub workflow checks the plugin and publishes a release from the tag. Omarchy installs and updates from the default branch; tags and releases provide stable reference points, but they do not pin `omarchy plugin update`.
