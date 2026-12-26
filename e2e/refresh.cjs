@@ -11,11 +11,16 @@ const usage = "/api/v1/usage?refresh=background"
 const prediction = "/api/v1/usage/forecast"
 const metadata = "/api/v1/accounts"
 const account = "fixture-account"
+const now = Date.now()
+const generatedAt = new Date(now).toISOString()
 const responses = new Map([
   [usage, { results: [{ account_id: account, sample: {
-    provider: "claude", windows: [{ id: "session", used_percent: 37 }]
+    provider: "claude", windows: [{ id: "session", name: "Session", used_percent: 37 }]
   } }] }],
-  [prediction, { status: "ready", accounts: [{ account_id: account, status: "estimated" }] }],
+  [prediction, { status: "ready", generated_at: generatedAt, accounts: [{
+    account_id: account, account_status: "ready", status: "estimated",
+    exhaustion_at: new Date(now + 90 * 60_000).toISOString()
+  }] }],
   [metadata, { accounts: [{ id: account, label: "Fixture plan", provider_account_uuid: "fixture-uuid" }] }]
 ])
 
@@ -29,7 +34,7 @@ async function main() {
   server.listen(7843, "127.0.0.1")
   await once(server, "listening")
   try {
-    async function refresh() {
+    async function refresh(expectedUsage, expectedRunway) {
       requests.length = 0
       const { stdout } = await promisify(execFile)("./fetch.sh", ["localhost"])
       assert.deepEqual(requests, [usage, prediction, metadata].map(path => ["GET", path]))
@@ -37,14 +42,18 @@ async function main() {
       const active = forecast.activeAccount(payload.accounts, "claude", payload.active_claude_uuid)
       assert.equal(active.id, account)
       assert.equal(active.label, "Fixture plan")
-      assert.equal(active.windows[0].used_percent, 37)
+      assert.equal(active.windows[0].name, "Session")
+      assert.equal(active.windows[0].used_percent, expectedUsage)
+      assert.equal(forecast.runway(active.forecast, now, active.usage_status).label, expectedRunway)
       return payload
     }
-    const healthy = await refresh()
+    const healthy = await refresh(37, "~1h 30m left")
+    assert.equal(healthy.forecast_generated_at, generatedAt)
     assert.equal(healthy.forecast_fetch_error, false)
     assert.equal(healthy.accounts[0].forecast.status, "estimated")
     responses.delete(prediction)
-    const degraded = await refresh()
+    responses.get(usage).results[0].sample.windows[0].used_percent = 42
+    const degraded = await refresh(42, "No forecast")
     assert.equal(degraded.forecast_fetch_error, true)
     assert.equal(degraded.forecast, null)
     console.log("Widget refresh passed with available and unavailable forecasts")
