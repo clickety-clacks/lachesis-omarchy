@@ -4,12 +4,16 @@ root=$(cd "$(dirname "$0")/.." && pwd)
 packet=$(mktemp -d)
 trap 'rm -rf -- "$packet"' EXIT
 suite="$packet/org-e2e"
-mkdir -p "$suite/inputs"
+case ${1:-} in
+  linux) python3 "${ORG_E2E_RUNNER:?Set ORG_E2E_RUNNER to the shared org-e2e launcher}" init "$packet" ;;
+  hosted) mkdir -p "$suite/inputs" ;;
+  *) echo "Usage: e2e/run {linux [runner options]|hosted}" >&2; exit 2 ;;
+esac
 cp "$root/e2e/journey.sh" "$suite/"
 cp "$root"/{fetch.sh,forecast.js,forecast.test.js} "$root/e2e/refresh.cjs" "$suite/inputs/"
 
-case ${1:-} in
-  linux) python3 "${ORG_E2E_RUNNER:?Set ORG_E2E_RUNNER to the shared org-e2e launcher}" run "$packet" "$@" ;;
-  hosted) ORG_E2E_INPUTS="$suite/inputs" bash "$suite/journey.sh" ;;
-  *) echo "Usage: e2e/run {linux [runner options]|hosted}" >&2; exit 2 ;;
-esac
+if [[ $1 == linux ]]; then
+  sh "$suite/run" "$@"
+else
+  ORG_E2E_INPUTS="$suite/inputs" bash "$suite/journey.sh"
+fi
