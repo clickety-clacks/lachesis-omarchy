@@ -8,7 +8,7 @@ on:
 
 jobs:
   verify:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -18,7 +18,7 @@ jobs:
         shell: bash
         run: |
           bash -n fetch.sh
-          node forecast.test.js
+          e2e/run hosted
           jq -e '.schemaVersion == 1 and .id == "mike.lachesis-usage" and (.version | test("^[0-9]+[.][0-9]+[.][0-9]+$"))' manifest.json >/dev/null
           if [[ "$GITHUB_REF" == refs/tags/v* ]]; then
             [[ "$(jq -r '.version' manifest.json)" == "${GITHUB_REF_NAME#v}" ]]
