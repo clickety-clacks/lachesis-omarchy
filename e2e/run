@@ -5,7 +5,10 @@ packet=$(mktemp -d)
 trap 'rm -rf -- "$packet"' EXIT
 suite="$packet/org-e2e"
 case ${1:-} in
-  linux) python3 "${ORG_E2E_RUNNER:?Set ORG_E2E_RUNNER to the shared org-e2e launcher}" init "$packet" ;;
+  linux)
+    runner=${ORG_E2E_RUNNER:-$(command -v org-e2e || :)}
+    python3 "${runner:?Set ORG_E2E_RUNNER or add org-e2e to PATH}" init "$packet"
+    ;;
   hosted) mkdir -p "$suite/inputs" ;;
   *) echo "Usage: e2e/run {linux [runner options]|hosted}" >&2; exit 2 ;;
 esac
